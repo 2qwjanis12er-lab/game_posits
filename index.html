@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taller Maker · Ordena los posits</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg1:#4a22b8;--bg2:#1f1260;--seg:#4a35d6;--cy:#19e0ff;--am:#ffb02e;--pn:#2a1a8c;--pn2:#34219f;--tx:#fff;--ink:#1b0f5c}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{font-family:"Nunito",system-ui,sans-serif;color:var(--tx);background:#d6d6d9;padding:24px;display:flex;flex-direction:column;min-height:100vh;overflow-x:hidden;user-select:none;-webkit-user-select:none}
+h1,h2,.hd{font-family:"Baloo 2","Nunito",system-ui,sans-serif}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
+
+/* tablero de corcho con marco de madera */
+.board{position:fixed;inset:10px;z-index:-1;border:16px solid #d9a96f;border-radius:6px;background:radial-gradient(ellipse at 50% 40%,#7a6552,#6a5646 80%);box-shadow:0 0 0 3px #b98d57,inset 0 0 40px rgba(0,0,0,.35),0 10px 30px rgba(0,0,0,.25)}
+/* barra superior */
+.top{display:flex;align-items:center;gap:14px;padding:18px 22px 0;flex-wrap:wrap}
+.segs{display:flex;gap:12px;flex:1;min-width:220px}
+.seg{height:10px;flex:1;border-radius:10px;background:var(--seg);transition:background .4s}
+.seg.done{background:#7f6bff}.seg.on{background:var(--cy);box-shadow:0 0 14px var(--cy)}
+.pill{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:16px;background:var(--pn);border:2px solid #5a45e8;font-weight:800;cursor:pointer}
+.pill.loc{background:var(--pn2);border-color:#5a45e8;color:#e6dcff}
+.bars{display:flex;gap:3px;align-items:flex-end;height:18px}
+.bars i{width:5px;height:100%;background:var(--cy);border-radius:2px;transform-origin:bottom;transform:scaleY(.4)}
+.speaking .bars i{animation:eq .5s ease-in-out infinite alternate}
+.speaking .bars i:nth-child(2){animation-delay:.15s}.speaking .bars i:nth-child(3){animation-delay:.3s}
+@keyframes eq{to{transform:scaleY(1)}}
+
+/* tablero */
+main{flex:1;width:100%;max-width:1000px;margin:0 auto;padding:22px 18px 8px;text-align:center}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.1;font-weight:800;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.sub{margin:8px 0 22px;color:#f0e4d2;font-weight:600;font-size:clamp(15px,2.2vw,19px)}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.slot{aspect-ratio:1.25;min-height:84px;border:3px dashed rgba(255,255,255,.4);border-radius:12px;background:rgba(0,0,0,.14);position:relative;display:grid;place-items:center;transition:background .2s,border-color .2s}
+.slot b{position:absolute;top:4px;left:10px;font:800 20px "Baloo 2",sans-serif;color:rgba(255,255,255,.6)}
+.slot.hot{background:rgba(25,224,255,.18);border-color:var(--cy)}
+.pool{margin-top:26px;min-height:140px;border-radius:18px;padding:14px;display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:center;background:rgba(0,0,0,.16)}
+.pooltitle{margin-top:22px;font-weight:800;color:#f0e4d2}
+
+/* posits */
+.note{width:100%;height:100%;padding:10px 8px;display:grid;place-items:center;border-radius:4px 4px 14px 4px;font:800 clamp(15px,2.4vw,22px)/1.1 "Baloo 2","Nunito",sans-serif;color:var(--ink);box-shadow:0 5px 0 rgba(0,0,0,.25),0 12px 16px rgba(0,0,0,.3);cursor:grab;touch-action:none;position:relative;text-align:center}
+.note:after{content:"";position:absolute;top:0;right:0;border-width:0 18px 18px 0;border-style:solid;border-color:rgba(0,0,0,.14) rgba(0,0,0,.14) transparent transparent}
+.pool .note{width:clamp(110px,19vw,160px);height:clamp(84px,14vw,118px)}
+.slot .note{position:absolute;inset:6px;width:auto;height:auto}
+.note.drag{position:fixed;z-index:50;pointer-events:none;box-shadow:0 18px 26px rgba(0,0,0,.4);transform:rotate(-4deg) scale(1.06)}
+.note.ok{outline:4px solid #5cff9a;cursor:default}
+.note.ok:before{content:"✔";position:absolute;bottom:2px;right:8px;color:#fff;text-shadow:0 0 3px #000;font-size:18px}
+.note.bad{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.c0{background:linear-gradient(#c23a1f,#9e2a14);color:#fff}.c1{background:linear-gradient(#4468d0,#2f4eb0);color:#fff}.c2{background:linear-gradient(#d8e55a,#b8c93c)}.c3{background:linear-gradient(#f0a640,#d98820)}.c4{background:linear-gradient(#35b09b,#238a78);color:#fff}
+
+/* guía de misión */
+.guide{margin:14px 18px 22px;align-self:center;width:calc(100% - 36px);max-width:960px;background:linear-gradient(160deg,#2c1b92,#241477);border:4px solid var(--am);border-radius:26px;padding:20px 26px 22px;box-shadow:0 14px 40px rgba(0,0,0,.35)}
+.guide[hidden]{display:none}
+.gh{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.14em;color:var(--am)}
+.gh .x{margin-left:auto;background:none;border:0;font-size:30px;line-height:1;cursor:pointer;padding:0 6px}
+.msg{margin:14px 0 18px;font-size:clamp(17px,2.4vw,22px);font-weight:700;line-height:1.4;min-height:62px}
+.acts{display:flex;gap:12px;flex-wrap:wrap}
+.btn{background:transparent;border:3px solid var(--am);color:var(--am);padding:10px 18px;border-radius:16px;font-weight:800;cursor:pointer}
+.btn:hover{background:rgba(255,176,46,.15)}
+.btn.main{background:var(--am);color:var(--ink)}
+.btn[hidden]{display:none}
+@media (max-width:640px){.slots{grid-template-columns:repeat(3,1fr)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="board"></div>
+<div class="top">
+  <div class="segs" id="segs"></div>
+  <button class="pill loc" id="locBtn" title="Repetir lo que dice el locutor"><span class="bars"><i></i><i></i><i></i></span>Locutor</button>
+  <button class="pill" id="sndBtn" aria-pressed="true">🎮 Sonido: sí</button>
+</div>
+
+<main>
+  <h1 id="title">Taller Maker</h1>
+  <p class="sub" id="sub">Ordena los posits arrastrándolos a su número</p>
+  <div class="slots" id="slots"></div>
+  <p class="pooltitle">Posits desordenados</p>
+  <div class="pool" id="pool"></div>
+</main>
+
+<section class="guide" id="guide" aria-live="polite">
+  <div class="gh"><span>🤖</span><span>GUÍA DE MISIÓN</span><button class="x" id="closeG" aria-label="Cerrar guía">✕</button></div>
+  <p class="msg" id="msg"></p>
+  <div class="acts">
+    <button class="btn main" id="goBtn">Comenzar</button>
+    <button class="btn" id="repBtn">🔁 Repetir</button>
+    <button class="btn" id="voiceBtn">🔊 Voz: sí</button>
+  </div>
+</section>
+
+<script>
+/* ---------- cursor pixel (reemplaza el cursor por una flecha pixelada) ---------- */
+(function(){
+  const m=["o..........","oo.........","owo........","owwo.......","owwwo......","owwwwo.....","owwwwwo....","owwwwwwo...","owwwwwwwo..","owwwwwooooo","owwowwo....","owo.owwo...","oo..owwo...","o....owwo..",".....owwo..","......oo..."];
+  const S=2;let r="";
+  m.forEach((row,y)=>[...row].forEach((c,x)=>{if(c!==".")r+=`<rect x='${x*S}' y='${y*S}' width='${S}' height='${S}' fill='${c==="o"?"%231b0f5c":"%23ffffff"}'/>`}));
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' width='${11*S}' height='${16*S}' shape-rendering='crispEdges'>${r}</svg>`;
+  const st=document.createElement("style");
+  st.textContent=`*,*:hover,button,.note{cursor:url("data:image/svg+xml,${svg.replace(/"/g,"'").replace(/#/g,"%23").replace(/</g,"%3C").replace(/>/g,"%3E")}") 0 0,auto!important}`;
+  document.head.appendChild(st);
+})();
+
+/* ---------- niveles (secuencias reales) ---------- */
+const LEVELS=[
+  {t:"Design Thinking",s:"Ordena las etapas del proceso de Design Thinking",o:["Empatizar","Definir","Idear","Prototipar","Probar"]},
+  {t:"Fabricación digital",s:"Ordena los pasos para fabricar una pieza con corte láser",o:["Idea","Boceto","Diseño digital","Corte láser","Ensamblaje"]},
+  {t:"Método científico",s:"Ordena los pasos del método científico",o:["Observación","Pregunta","Hipótesis","Experimento","Conclusiones"]}
+];
+
+/* ---------- sonido (efectos con Web Audio) ---------- */
+let AC=null,sndOn=true,voiceOn=true;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(f,d,type="square",v=.07,delay=0,to){
+  if(!sndOn)return;const c=ac();if(!c)return;
+  const t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+  o.connect(g).connect(c.destination);o.start(t);o.stop(t+d+.02);
+}
+const SFX={
+  click:()=>tone(800,.05),
+  pick:()=>tone(520,.07),
+  drop:()=>tone(200,.12,"triangle",.14,0,110),
+  ok:()=>{tone(660,.1);tone(880,.14,"square",.07,.09)},
+  bad:()=>tone(150,.3,"sawtooth",.08,0,70),
+  win:()=>[523,659,784,1046,1318].forEach((f,i)=>tone(f,.18,"square",.07,i*.11))
+};
+
+/* ---------- locutor (síntesis de voz del navegador) ---------- */
+let lastMsg="";
+function say(text){
+  lastMsg=text;document.getElementById("msg").textContent=text;
+  document.getElementById("guide").hidden=false;
+  if(!voiceOn||!("speechSynthesis" in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang="es-PE";u.rate=1;u.pitch=1.1;
+  const v=speechSynthesis.getVoices().find(v=>/^es/i.test(v.lang));if(v)u.voice=v;
+  const loc=document.getElementById("locBtn");
+  u.onstart=()=>loc.classList.add("speaking");u.onend=u.onerror=()=>loc.classList.remove("speaking");
+  speechSynthesis.speak(u);
+}
+
+/* ---------- estado ---------- */
+let L=0,items=[],slots=[],locked=new Set(),tries=0,busy=false,totalTries=0;
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function startLevel(i){
+  L=i;const lv=LEVELS[i];
+  let ids=lv.o.map((_,k)=>k);
+  do{ids=shuffle(ids)}while(ids.every((v,k)=>v===k));
+  items=ids.map(k=>({id:k,text:lv.o[k],c:k%5}));
+  slots=Array(5).fill(null);locked=new Set();tries=0;busy=false;
+  $("title").textContent="Ordena los posits";$("sub").textContent=lv.s;
+  $("goBtn").hidden=true;
+  render();
+  say(`Nivel ${i+1}: ${lv.t}. ${lv.s}. Arrastra cada posit a su número, del uno al cinco.`);
+}
+function render(){
+  $("segs").innerHTML=LEVELS.map((_,i)=>`<div class="seg ${i<L?"done":i===L?"on":""}"></div>`).join("");
+  const sl=$("slots");sl.innerHTML="";
+  slots.forEach((id,i)=>{
+    const d=document.createElement("div");d.className="slot";d.dataset.i=i;d.innerHTML=`<b>${i+1}</b>`;
+    if(id!==null)d.appendChild(noteEl(id,locked.has(i)));sl.appendChild(d);
+  });
+  const pool=$("pool");pool.innerHTML="";
+  items.filter(n=>!slots.includes(n.id)).forEach((n,k)=>{const e=noteEl(n.id,false);e.style.transform=`rotate(${[-3,2.5,-1.5,3,-2.5][k%5]}deg)`;pool.appendChild(e)});
+}
+function noteEl(id,ok){
+  const n=items.find(x=>x.id===id),e=document.createElement("div");
+  e.className=`note c${n.c}${ok?" ok":""}`;e.textContent=n.text;e.dataset.id=id;
+  if(!ok)e.addEventListener("pointerdown",startDrag);return e;
+}
+
+/* ---------- arrastrar y soltar (ratón y táctil) ---------- */
+let drag=null;
+function startDrag(ev){
+  if(busy)return;ev.preventDefault();ac();
+  const el=ev.currentTarget,r=el.getBoundingClientRect();
+  drag={el,id:+el.dataset.id,dx:ev.clientX-r.left,dy:ev.clientY-r.top,x0:ev.clientX,y0:ev.clientY,moved:false,w:r.width,h:r.height};
+  SFX.pick();
+}
+addEventListener("pointermove",ev=>{
+  if(!drag)return;
+  if(!drag.moved&&Math.hypot(ev.clientX-drag.x0,ev.clientY-drag.y0)>6){
+    drag.moved=true;const e=drag.el;e.classList.add("drag");e.style.width=drag.w+"px";e.style.height=drag.h+"px";document.body.appendChild(e);
+  }
+  if(drag.moved){
+    drag.el.style.left=ev.clientX-drag.dx+"px";drag.el.style.top=ev.clientY-drag.dy+"px";
+    document.querySelectorAll(".slot").forEach(s=>s.classList.remove("hot"));
+    const s=slotAt(ev);if(s&&!locked.has(+s.dataset.i))s.classList.add("hot");
+  }
+});
+addEventListener("pointerup",ev=>{
+  if(!drag)return;const d=drag;drag=null;
+  document.querySelectorAll(".slot").forEach(s=>s.classList.remove("hot"));
+  const cur=slots.indexOf(d.id);
+  if(!d.moved){ /* toque: va al primer espacio libre, o vuelve al tablero */
+    if(cur>=0)slots[cur]=null;else{const f=slots.indexOf(null);if(f>=0)slots[f]=d.id}
+    SFX.drop();render();check();return;
+  }
+  d.el.remove();
+  const s=slotAt(ev);
+  if(s&&!locked.has(+s.dataset.i)){const i=+s.dataset.i;if(cur>=0)slots[cur]=null;slots[i]=d.id;SFX.drop()}
+  render();check();
+});
+function slotAt(ev){
+  return document.elementsFromPoint(ev.clientX,ev.clientY).find(e=>e.classList&&e.classList.contains("slot"))||null;
+}
+
+/* ---------- comprobar ---------- */
+function check(){
+  if(slots.includes(null)||busy)return;
+  busy=true;tries++;totalTries++;
+  setTimeout(()=>{
+    let good=0;
+    slots.forEach((id,i)=>{if(id===i){locked.add(i);good++}});
+    const wrong=[...document.querySelectorAll(".slot")].filter(s=>!locked.has(+s.dataset.i));
+    if(good===5){render();SFX.win();finish();return}
+    wrong.forEach(s=>s.firstElementChild&&s.querySelector(".note")&&s.querySelector(".note").classList.add("bad"));
+    SFX.bad();
+    setTimeout(()=>{slots=slots.map((id,i)=>locked.has(i)?id:null);busy=false;render();
+      say(`Tienes ${good} de 5 en su lugar. Los demás vuelven al tablero. Inténtalo otra vez.`)},650);
+  },300);
+}
+function finish(){
+  if(L<LEVELS.length-1){
+    say(`¡Muy bien! Ordenaste ${LEVELS[L].t} en ${tries} ${tries===1?"intento":"intentos"}. Pulsa siguiente nivel.`);
+    $("goBtn").textContent="Siguiente nivel ▶";$("goBtn").hidden=false;$("goBtn").onclick=()=>{SFX.click();startLevel(L+1)};
+  }else{
+    say(`¡Completaste el taller! Ordenaste los tres niveles en ${totalTries} intentos en total.`);
+    $("goBtn").textContent="Jugar de nuevo";$("goBtn").hidden=false;$("goBtn").onclick=()=>{SFX.click();totalTries=0;startLevel(0)};
+  }
+  busy=false;
+}
+
+/* ---------- controles ---------- */
+$("sndBtn").onclick=e=>{sndOn=!sndOn;e.currentTarget.textContent=`🎮 Sonido: ${sndOn?"sí":"no"}`;e.currentTarget.setAttribute("aria-pressed",sndOn);if(sndOn)SFX.click()};
+$("voiceBtn").onclick=e=>{voiceOn=!voiceOn;e.currentTarget.textContent=`🔊 Voz: ${voiceOn?"sí":"no"}`;if(!voiceOn&&window.speechSynthesis){speechSynthesis.cancel();$("locBtn").classList.remove("speaking")}else say(lastMsg);SFX.click()};
+$("repBtn").onclick=()=>{SFX.click();say(lastMsg)};
+$("locBtn").onclick=()=>{SFX.click();say(lastMsg)};
+$("closeG").onclick=()=>{SFX.click();$("guide").hidden=true;if(window.speechSynthesis)speechSynthesis.cancel()};
+$("goBtn").onclick=()=>{ac();SFX.click();startLevel(0)};
+
+/* inicio: el navegador pide un clic antes de permitir audio y voz */
+$("segs").innerHTML=LEVELS.map((_,i)=>`<div class="seg ${i===0?"on":""}"></div>`).join("");
+$("msg").textContent=lastMsg="¡Bienvenido al Taller Maker! Vas a ordenar posits en tres niveles. Pulsa comenzar.";
+$("slots").innerHTML=[1,2,3,4,5].map(n=>`<div class="slot"><b>${n}</b></div>`).join("");
+</script>
+</body>
+</html>
